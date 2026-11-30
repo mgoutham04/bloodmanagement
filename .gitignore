@@ -1,0 +1,15 @@
+# Dependencies and generated package-manager files.
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+
+# Local environment variables and secrets.
+.env
+.env.*
+!.env.example
+
+# Local logs and operating-system files.
+npm-debug.log*
+.DS_Store
+Thumbs.db

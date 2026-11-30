@@ -1,0 +1,14 @@
+{
+  "name": "smart-blood-bank",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev:client": "npm run dev --workspace smart-blood-bank-client",
+    "dev:server": "npm run dev --workspace smart-blood-bank-server",
+    "build": "npm run build --workspace smart-blood-bank-client"
+  }
+}
