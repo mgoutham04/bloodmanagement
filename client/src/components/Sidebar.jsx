@@ -5,9 +5,11 @@ import Icon from "./Icons.jsx";
 
 const adminLinks = [
   { to: "/admin", label: "Dashboard", icon: "grid" },
-  { to: "/inventory", label: "Inventory", icon: "drop" },
-  { to: "/blood-requests", label: "Requests", icon: "inbox", badge: "5" },
-  { to: "/expiry-alerts", label: "Expiry Alerts", icon: "clock", badge: "3" },
+  { to: "/inventory", label: "Product inventory", icon: "drop" },
+  { to: "/blood-requests", label: "Requests", icon: "inbox" },
+  { to: "/incoming-city-requests", label: "Incoming city requests", icon: "inbox" },
+  { to: "/blood-bank-profile", label: "My Blood Bank Profile", icon: "grid" },
+  { to: "/expiry-alerts", label: "Expiry monitoring", icon: "clock" },
   { to: "/reports", label: "Reports", icon: "chart" },
 ];
 
@@ -17,7 +19,8 @@ export default function Sidebar() {
   const isAdmin = user?.role === "admin";
   const links = isAdmin ? adminLinks : [
     { to: "/requester", label: "Overview", icon: "grid" },
-    { to: "/request-blood", label: "New request", icon: "plus" },
+    { to: "/request-blood", label: "Request product", icon: "plus" },
+    { to: "/blood-bank-offers", label: "Blood Bank Offers", icon: "inbox" },
   ];
 
   function handleLogout() {
@@ -48,8 +51,8 @@ export default function Sidebar() {
       <div className="sidebar-bottom">
         <div className="sidebar-help">
           <span className="help-icon"><Icon name="shield" size={18} /></span>
-          <strong>Prototype workspace</strong>
-          <p>Data shown here is sample data for demonstration.</p>
+          <strong>Connected workspace</strong>
+          <p>Changes are saved to the blood bank database.</p>
         </div>
         <div className="sidebar-version">SMART BLOOD BANK <span>v1.0</span></div>
       </div>

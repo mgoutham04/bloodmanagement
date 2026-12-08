@@ -12,7 +12,7 @@ export default function AppLayout() {
         <main className="page-content"><Outlet /></main>
         <footer className="app-footer">
           <span>Smart Blood Bank Management System</span>
-          <span>This academic prototype supports inventory and request management. Blood screening, compatibility testing, and transfusion decisions must be handled by authorized healthcare professionals.</span>
+          <span>This website manages blood product inventory and requests only. Product issue, compatibility testing, screening, storage, and transfusion decisions require authorized healthcare professionals.</span>
         </footer>
       </div>
     </div>

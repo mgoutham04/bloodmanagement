@@ -1,150 +1,234 @@
-// FEFO advisory view grouped by operational expiry window.
-import { useMemo } from "react";
+// Provides administrative label-date groups and same-group FEFO suggestions.
+import { useEffect, useMemo, useState } from "react";
 import DashboardCard from "../components/DashboardCard.jsx";
 import Icon from "../components/Icons.jsx";
+import { getExpiryReview } from "../services/inventoryService.js";
 
-function dateOffset(days) {
-  const date = new Date();
-  date.setHours(0, 0, 0, 0);
-  date.setDate(date.getDate() + days);
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function collectionOffset(expiryDays, shelfDays = 28) {
-  const collectionDays = expiryDays - shelfDays;
-  return dateOffset(collectionDays);
-}
-
-const sampleUnits = [
-  { unitId: "BBU-24041", group: "O−", quantity: 4, daysRemaining: 1 },
-  { unitId: "BBU-24048", group: "A+", quantity: 3, daysRemaining: 3 },
-  { unitId: "BBU-24052", group: "B−", quantity: 2, daysRemaining: 4 },
-  { unitId: "BBU-24057", group: "O+", quantity: 3, daysRemaining: 7 },
-  { unitId: "BBU-24061", group: "A−", quantity: 6, daysRemaining: 12 },
-  { unitId: "BBU-24066", group: "B+", quantity: 5, daysRemaining: 19 },
-  { unitId: "BBU-24070", group: "AB+", quantity: 2, daysRemaining: 26 },
-];
-
-function formatDate(dateString) {
-  return new Intl.DateTimeFormat("en", { month: "short", day: "2-digit", year: "numeric" })
-    .format(new Date(`${dateString}T00:00:00`));
-}
-
-function daysUntil(dateString) {
+function getDaysRemaining(expiryDate) {
+  const [year, month, day] = expiryDate.split("-").map(Number);
+  const expiry = Date.UTC(year, month - 1, day);
   const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const expiryDate = new Date(`${dateString}T00:00:00`);
-  return Math.ceil((expiryDate.getTime() - today.getTime()) / 86400000);
+  const todayDate = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((expiry - todayDate) / 86400000);
 }
 
-function getCategory(daysRemaining) {
-  if (daysRemaining <= 3) return "critical";
-  if (daysRemaining <= 7) return "warning";
-  return "safe";
+function formatDate(value) {
+  return new Intl.DateTimeFormat("en", { month: "short", day: "2-digit", year: "numeric" })
+    .format(new Date(`${value}T00:00:00`));
 }
 
-const categories = [
-  {
-    key: "critical",
-    title: "Critical",
-    description: "Units expiring within 3 days",
-    action: "Issue first",
-    icon: "bell",
-  },
-  {
-    key: "warning",
-    title: "Warning",
-    description: "Units expiring in 4–7 days",
-    action: "Prioritize for issue",
-    icon: "clock",
-  },
-  {
-    key: "safe",
-    title: "Safe",
-    description: "Units with more than 7 days remaining",
-    action: "Available",
-    icon: "shield",
-  },
-];
+function compareProducts(a, b) {
+  return a.productType.localeCompare(b.productType)
+    || a.group.localeCompare(b.group)
+    || a.expiryDate.localeCompare(b.expiryDate)
+    || a.unitCode.localeCompare(b.unitCode);
+}
+
+function groupProducts(products) {
+  const groups = new Map();
+  [...products].sort(compareProducts).forEach((product) => {
+    const key = `${product.productType}|${product.group}`;
+    if (!groups.has(key)) groups.set(key, { key, productType: product.productType, group: product.group, products: [] });
+    groups.get(key).products.push(product);
+  });
+  return [...groups.values()];
+}
+
+function getStorageStatusClass(status) {
+  if (status === "Available") return "approved";
+  if (status === "Reserved") return "pending";
+  return "neutral";
+}
+
+function getTestStatusClass(status) {
+  if (status === "Verified") return "approved";
+  if (status === "Hold") return "rejected";
+  return "pending";
+}
+
+function getDaysLabel(days) {
+  return days < 0
+    ? `${Math.abs(days)} calendar days after the recorded label expiry date`
+    : `${days} calendar days until the recorded label expiry date`;
+}
+
+function ExpiryProductTable({ id, title, description, tone, products, emptyMessage, loading }) {
+  const groups = groupProducts(products);
+
+  return (
+    <section id={id} className="panel expiry-category-panel" aria-labelledby={`${id}-title`}>
+      <div className="expiry-category-heading">
+        <span className={`expiry-category-icon ${tone}`}><Icon name="clock" size={19} /></span>
+        <div><h3 id={`${id}-title`}>{title}</h3><p>{description}</p></div>
+        <span className={`expiry-count ${tone}`}>{products.length} records</span>
+      </div>
+      <div className="table-scroll" role="region" aria-label={`Scrollable ${title.toLowerCase()} table`} tabIndex={0}>
+        <table className="data-table expiry-monitor-table" aria-label={title}>
+          <thead>
+            <tr>
+              <th scope="col">UNIT CODE</th>
+              <th scope="col">PRODUCT TYPE</th>
+              <th scope="col">BLOOD GROUP</th>
+              <th scope="col">QUANTITY</th>
+              <th scope="col">EXPIRY DATE</th>
+              <th scope="col">DAYS REMAINING</th>
+              <th scope="col">CURRENT STATUS</th>
+              <th scope="col">RECOMMENDED ACTION</th>
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map((group) => (
+              <FragmentGroup key={group.key} group={group} />
+            ))}
+            {loading && <tr><td className="empty-row" colSpan="8">Loading inventory records…</td></tr>}
+            {!loading && products.length === 0 && <tr><td className="empty-row" colSpan="8">{emptyMessage}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      <div className="expiry-category-foot">Records are grouped by product type and blood group. Recommendations do not change inventory status.</div>
+    </section>
+  );
+}
+
+function FragmentGroup({ group }) {
+  return (
+    <>
+      <tr className="expiry-group-row"><th scope="rowgroup" colSpan="8">{group.productType} · {group.group}</th></tr>
+      {group.products.map((product) => {
+        const daysRemaining = getDaysRemaining(product.expiryDate);
+        const labelStatus = product.expiryVerified ? "Label date verified" : "Label review needed";
+        const labelClass = product.expiryVerified ? "approved" : "pending";
+        return (
+          <tr key={product.unitCode}>
+            <td className="mono-text">{product.unitCode}</td>
+            <td>{product.productType}</td>
+            <td><span className="blood-chip">{product.group}</span></td>
+            <td><strong>{product.quantity}</strong> {product.unitOfMeasure}</td>
+            <td>{formatDate(product.expiryDate)}</td>
+            <td><span className="expiry-days-value" aria-label={getDaysLabel(daysRemaining)}>{daysRemaining}</span></td>
+            <td>
+              <div className="expiry-current-status">
+                <span className={`status-pill ${getStorageStatusClass(product.storageStatus)}`}>{product.storageStatus}</span>
+                <span className={`status-pill ${getTestStatusClass(product.testStatus)}`}>Test: {product.testStatus}</span>
+                <span className={`status-pill ${labelClass}`}>{labelStatus}</span>
+              </div>
+            </td>
+            <td><span className="expiry-recommendation">{product.recommendedAction}</span></td>
+          </tr>
+        );
+      })}
+    </>
+  );
+}
 
 export default function ExpiryAlerts() {
-  const units = useMemo(() => sampleUnits.map((unit) => {
-    const expiryDate = dateOffset(unit.daysRemaining);
-    const collectionDate = collectionOffset(unit.daysRemaining);
-    const daysRemaining = daysUntil(expiryDate);
-    return {
-      ...unit,
-      expiryDate,
-      collectionDate,
-      daysRemaining,
-      category: getCategory(daysRemaining),
-    };
-  }).sort((a, b) => a.daysRemaining - b.daysRemaining), []);
+  const [products, setProducts] = useState([]);
+  const [fefoData, setFefoData] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const totals = units.reduce((summary, unit) => {
-    summary[unit.category] += unit.quantity;
-    return summary;
-  }, { critical: 0, warning: 0, safe: 0 });
+  useEffect(() => {
+    const controller = new AbortController();
+    getExpiryReview(controller.signal)
+      .then((result) => {
+        setProducts(result.inventory);
+        setFefoData(result.fefoRecommendations);
+      })
+      .catch((requestError) => {
+        if (requestError.name !== "AbortError") setError(requestError.message || "Expiry review data could not be loaded.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
+
+  const datedProducts = useMemo(() => products.map((product) => ({
+    ...product,
+    daysRemaining: getDaysRemaining(product.expiryDate),
+  })), [products]);
+
+  const expiringWithinThreeDays = datedProducts
+    .filter((product) => product.daysRemaining >= 0 && product.daysRemaining <= 3)
+    .map((product) => ({ ...product, recommendedAction: "Verify label and review with authorized staff" }));
+  const expiringWithinSevenDays = datedProducts
+    .filter((product) => product.daysRemaining >= 0 && product.daysRemaining <= 7)
+    .map((product) => ({ ...product, recommendedAction: "Plan label review with authorized staff" }));
+  const expiredProducts = datedProducts
+    .filter((product) => product.daysRemaining < 0)
+    .map((product) => ({ ...product, recommendedAction: "Verify label date and status with authorized staff" }));
+
+  const fefoRecommendations = useMemo(() => fefoData.map((product) => ({
+    ...product,
+    daysRemaining: getDaysRemaining(product.expiryDate),
+  })), [fefoData]);
+
+  const productTypes = new Set(products.map((product) => product.productType)).size;
 
   return (
     <div className="content-page expiry-monitoring-page">
       <div className="page-intro-row">
-        <div><span className="section-kicker">STOCK ROTATION</span><h2>Expiry monitoring</h2><p>Review units in First Expiry, First Out (FEFO) order.</p></div>
-        <div className="fefo-tag"><Icon name="clock" size={16} /> FEFO guidance</div>
+        <div><span className="section-kicker">INVENTORY DATE REVIEW</span><h2>Expiry Monitoring</h2><p>Review recorded label dates and same-product, same-group FEFO recommendations.</p></div>
+        <div className="label-review-tag"><Icon name="shield" size={16} /> Authorized review</div>
       </div>
 
-      <div className="fefo-banner">
-        <span className="fefo-banner-icon"><Icon name="clock" size={20} /></span>
-        <p><strong>First Expiry, First Out (FEFO)</strong>The system recommends issuing suitable blood units with the nearest expiry date first to reduce wastage.</p>
-        <span className="fefo-banner-note">Recommendation only</span>
+      <div className="expiry-warning" role="note">
+        <span className="expiry-warning-icon"><Icon name="shield" size={20} /></span>
+        <p><strong>Expiry information must be verified against the physical label and blood-bank procedure before issue.</strong></p>
+      </div>
+      <div className="expiry-process-note">
+        <Icon name="inbox" size={18} />
+        <p>FEFO rows are recommendations only. The system never automatically reserves or issues a product; an authorized admin must confirm every reservation and issue.</p>
       </div>
 
+      {error && <p className="report-date-error" role="alert">{error}</p>}
       <div className="metrics-grid expiry-summary">
-        <DashboardCard label="Critical · within 3 days" value={totals.critical} note="Units to review first" icon="bell" tone="red" />
-        <DashboardCard label="Warning · within 7 days" value={totals.warning} note="Units to prioritize" icon="clock" tone="amber" />
-        <DashboardCard label="Safe · more than 7 days" value={totals.safe} note="Units currently in date" icon="shield" tone="green" />
+        <DashboardCard label="Expiring within 3 days" value={expiringWithinThreeDays.length} note="Based on recorded label dates" icon="clock" tone="amber" />
+        <DashboardCard label="Expiring within 7 days" value={expiringWithinSevenDays.length} note="Includes the 3-day window" icon="clock" tone="red" />
+        <DashboardCard label="Expired by recorded date" value={expiredProducts.length} note="Staff review required" icon="shield" tone="purple" />
+        <DashboardCard label="FEFO recommendations" value={fefoRecommendations.length} note="Available and verified records" icon="chart" tone="blue" />
       </div>
 
       <div className="expiry-category-list">
-        {categories.map((category) => {
-          const categoryUnits = units.filter((unit) => unit.category === category.key);
-          const categoryTotal = categoryUnits.reduce((total, unit) => total + unit.quantity, 0);
-          return (
-            <section className={`panel expiry-category-panel ${category.key}`} key={category.key}>
-              <div className="expiry-category-heading">
-                <span className={`expiry-category-icon ${category.key}`}><Icon name={category.icon} size={19} /></span>
-                <div><h3>{category.title}</h3><p>{category.description}</p></div>
-                <span className={`expiry-count ${category.key}`}>{categoryTotal} units · {categoryUnits.length} records</span>
-              </div>
-              <div className="table-scroll">
-                <table className="data-table expiry-monitor-table">
-                  <thead><tr><th>UNIT ID</th><th>BLOOD GROUP</th><th>QUANTITY</th><th>COLLECTION DATE</th><th>EXPIRY DATE</th><th>DAYS REMAINING</th><th>RECOMMENDED ACTION</th></tr></thead>
-                  <tbody>
-                    {categoryUnits.map((unit) => (
-                      <tr key={unit.unitId}>
-                        <td className="mono-text">{unit.unitId}</td>
-                        <td><span className="blood-chip">{unit.group}</span></td>
-                        <td><strong>{unit.quantity}</strong> units</td>
-                        <td>{formatDate(unit.collectionDate)}</td>
-                        <td>{formatDate(unit.expiryDate)}</td>
-                        <td><span className={`expiry-days-value ${category.key}`}>{unit.daysRemaining} {unit.daysRemaining === 1 ? "day" : "days"}</span></td>
-                        <td><span className={`recommended-action ${category.key}`}><i />{category.action}</span></td>
-                      </tr>
-                    ))}
-                    {categoryUnits.length === 0 && <tr><td className="empty-row" colSpan="7">No units currently fall within this expiry window.</td></tr>}
-                  </tbody>
-                </table>
-              </div>
-              <div className="expiry-category-foot">Sorted by nearest expiry date first</div>
-            </section>
-          );
-        })}
+        <ExpiryProductTable
+          id="expiry-three-days"
+          title="Expiring within 3 days"
+          description="Recorded label dates from today through the next 3 calendar days."
+          tone="critical"
+          products={expiringWithinThreeDays}
+          emptyMessage="No records fall within this date range."
+          loading={loading}
+        />
+        <ExpiryProductTable
+          id="expiry-seven-days"
+          title="Expiring within 7 days"
+          description="Cumulative 7-day window; records in the 3-day table also appear here."
+          tone="warning"
+          products={expiringWithinSevenDays}
+          emptyMessage="No records fall within this date range."
+          loading={loading}
+        />
+        <ExpiryProductTable
+          id="expired-products"
+          title="Expired products"
+          description="Recorded label expiry dates before today's date; status is not changed automatically."
+          tone="safe"
+          products={expiredProducts}
+          emptyMessage="No records have a label date before today."
+          loading={loading}
+        />
+        <ExpiryProductTable
+          id="fefo-recommendations"
+          title="FEFO recommendations"
+          description="Sorted by label expiry date within each product type and blood group. Only available, test-verified, label-verified records are listed."
+          tone="warning"
+          products={fefoRecommendations}
+          emptyMessage="No available records meet the verification requirements for a FEFO recommendation."
+          loading={loading}
+        />
       </div>
-
-      <div className="expiry-approval-note"><Icon name="shield" size={18} /><p><strong>Admin approval required.</strong> FEFO guidance is advisory only. The system does not automatically issue blood; an authorized admin must review and approve every issue. Blood compatibility, screening, and issue must be verified by authorized healthcare professionals.</p></div>
+      <div className="expiry-approval-note"><Icon name="shield" size={18} /><p><strong>Administrative aid only.</strong> FEFO suggestions do not establish clinical suitability, compatibility, screening, storage conditions, expiry eligibility, reservation, or issue. Authorized healthcare professionals follow blood-bank procedures.</p></div>
+      <div className="expiry-demo-note">{productTypes} product types · {loading ? "Loading inventory" : `${products.length} saved inventory records`}</div>
     </div>
   );
 }

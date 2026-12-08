@@ -5,14 +5,19 @@
   "type": "module",
   "scripts": {
     "dev": "nodemon server.js",
-    "start": "node server.js"
+    "start": "node server.js",
+    "migrate:blood-inventory": "node scripts/migrateBloodInventoryProducts.js",
+    "migrate:blood-requests": "node scripts/migrateBloodRequests.js",
+    "seed:city-broadcast-test": "node scripts/seedCityBroadcastTestData.js"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.9.2"
+    "mongoose": "^8.9.2",
+    "socket.io": "^4.8.4"
   },
   "devDependencies": {
     "nodemon": "^3.1.7"

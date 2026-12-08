@@ -1,33 +1,40 @@
-// Provides a demo-only role session; real authentication belongs on the API.
+// Stores the API-authenticated user and bearer token for the current browser session.
 import { createContext, useContext, useMemo, useState } from "react";
+import { login as authenticate } from "../services/authService.js";
 
 const AuthContext = createContext(null);
 
+function getSavedSession() {
+  const token = sessionStorage.getItem("sbb-auth-token");
+  const savedUser = sessionStorage.getItem("sbb-auth-user");
+  if (!token || !savedUser) return null;
+  try {
+    return { token, user: JSON.parse(savedUser) };
+  } catch {
+    return null;
+  }
+}
+
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("sbb-demo-user")) ?? null;
-    } catch {
-      return null;
-    }
-  });
+  const [session, setSession] = useState(getSavedSession);
 
   const value = useMemo(() => ({
-    user,
-    login(role, email = "") {
-      const demoUser = {
-        role,
-        email: email || (role === "admin" ? "admin@lifeline.org" : "requester@cityhospital.org"),
-        name: role === "admin" ? "Maya Chen" : "City General Hospital",
-      };
-      localStorage.setItem("sbb-demo-user", JSON.stringify(demoUser));
-      setUser(demoUser);
+    user: session?.user ?? null,
+    token: session?.token ?? null,
+    async login(email, password) {
+      const result = await authenticate(email, password);
+      const nextSession = { token: result.token, user: result.user };
+      sessionStorage.setItem("sbb-auth-token", result.token);
+      sessionStorage.setItem("sbb-auth-user", JSON.stringify(result.user));
+      setSession(nextSession);
+      return result.user;
     },
     logout() {
-      localStorage.removeItem("sbb-demo-user");
-      setUser(null);
+      sessionStorage.removeItem("sbb-auth-token");
+      sessionStorage.removeItem("sbb-auth-user");
+      setSession(null);
     },
-  }), [user]);
+  }), [session]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

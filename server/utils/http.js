@@ -39,6 +39,7 @@ export function parsePositiveInteger(value, field, allowZero = false) {
 }
 
 export function validateBloodGroup(value, groups) {
-  if (!groups.includes(value)) throw new HttpError(400, "Blood group is invalid.");
-  return value;
+  const normalized = typeof value === "string" ? value.replaceAll("−", "-") : value;
+  if (!groups.includes(normalized)) throw new HttpError(400, "Blood group is invalid.");
+  return normalized;
 }

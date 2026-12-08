@@ -10,5 +10,8 @@
     "dev:client": "npm run dev --workspace smart-blood-bank-client",
     "dev:server": "npm run dev --workspace smart-blood-bank-server",
     "build": "npm run build --workspace smart-blood-bank-client"
+  },
+  "dependencies": {
+    "mongodb": "^7.10.0"
   }
 }
