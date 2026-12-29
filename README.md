@@ -14,7 +14,7 @@ their data from MongoDB through that API.
 
 ## Requirements
 
-- Node.js 18 or newer and npm
+- Node.js 20.19 or newer and npm
 - MongoDB running locally, or a MongoDB connection URI
 
 ## Install
@@ -39,6 +39,17 @@ The server reads `MONGODB_URI` from `server/.env` and listens only after MongoDB
 connects successfully. The API health check is available at
 `http://localhost:5000/api/health` and returns the connection status.
 
+### Deploy the backend to Render
+
+Create a Render Web Service using the repository root as its root directory,
+`npm install` as the build command, and
+`npm run start --workspace smart-blood-bank-server` as the start command.
+Configure `MONGODB_URI`, `JWT_SECRET`, and `CORS_ORIGINS` in the Render
+environment settings. Set `CORS_ORIGINS` to the deployed frontend's origin;
+do not include localhost origins in production. The service listens on Render's
+`PORT` and exposes `/api/health` as its health-check path. Do not configure
+`nodemon` as the production start command.
+
 ### Development MongoDB persistence checklist
 
 Run the client with `npm run dev:client` from the project root and complete the
@@ -49,9 +60,10 @@ following checks against a development database:
    associated blood bank.
 2. Log in as that Admin and confirm the Admin dashboard loads.
 3. Open **My Blood Bank Profile**, complete all required fields, and save. This
-   activates and demo-verifies the bank in development, then assigns any
-   matching pending requests. The profile shows
-   “Demo verified - eligible to receive city requests.”
+   activates and automatically verifies the bank in every environment, then
+   assigns any matching pending or under-review requests. The profile shows
+   “Automatically verified - eligible to receive city requests.” This is
+   application-level access and does not represent official accreditation.
 4. Add a `Red Blood Cells` inventory record with a blood group, quantity, unit
    code, collection date, future expiry date, and storage location.
 5. Refresh the browser and confirm the inventory record remains on the
@@ -232,13 +244,12 @@ authenticated request owner. Requests and recipient responses retain creation,
 update, broadcast/response, and actor audit fields.
 
 Admin profiles are managed through **My Blood Bank Profile**. Saving all
-required profile fields activates the bank. In development/demo mode, the same
-save also marks it verified and synchronizes matching pending and under-review
-requests; production saves leave `isVerified` false. The Admin Requests and
-Incoming City Requests pages synchronize on entry. The page displays:
-“Demo verification is for academic testing only and does not represent real
-blood-bank accreditation.” Recipient assignments are unique per request and
-blood bank and are the authorization source for Admin request queues.
+required profile fields activates and automatically verifies the bank in every
+environment, then synchronizes matching pending and under-review requests.
+This application-level verification is not official blood-bank accreditation.
+The Admin Requests and Incoming City Requests pages synchronize on entry.
+Recipient assignments are unique per request and blood bank and are the
+authorization source for Admin request queues.
 
 ### API overview
 
@@ -251,7 +262,7 @@ All endpoints are under `/api`. Protected endpoints require
 | `POST` | `/auth/login` | Public | Validate credentials and return an 8-hour JWT. |
 | `GET` | `/auth/me` | Authenticated | Return the current account and its bank association, if it is an admin. |
 | `GET` | `/blood-banks/profile` | Admin | Load the signed-in Admin's bank profile and assignment count. |
-| `PUT` | `/blood-banks/profile` | Admin | Save required bank profile fields, activate the bank, and in development/demo mode verify it and synchronize matching pending and under-review requests. |
+| `PUT` | `/blood-banks/profile` | Admin | Save required bank profile fields, activate and automatically verify the bank, and synchronize matching pending and under-review requests. |
 | `POST` | `/blood-banks/profile/demo-verify` | Admin | Development/demo-only verification; requires a complete profile and synchronizes matching city requests. |
 | `POST` | `/blood-banks/me/sync-city-requests` | Admin | Idempotently reconcile pending and under-review city requests with the Admin's linked bank; development responses include sync diagnostics. |
 | `GET` | `/inventory` | Admin | List this admin's blood product inventory. Optional `productType`, `bloodGroup`, and `storageStatus` filters. |

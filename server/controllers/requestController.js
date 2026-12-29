@@ -29,7 +29,7 @@ async function getEligibleBloodBank(userId) {
   if (!complete || !bloodBank.isActive) {
     throw new HttpError(403, "Complete your blood bank profile before receiving city requests.");
   }
-  if (!bloodBank.isVerified) throw new HttpError(403, "Your blood bank is awaiting demo verification.");
+  if (!bloodBank.isVerified) throw new HttpError(403, "Save your complete blood bank profile to enable request access.");
   return bloodBank;
 }
 

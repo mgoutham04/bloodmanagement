@@ -61,7 +61,7 @@ export const updateMyBloodBankProfile = asyncHandler(async (req, res) => {
   bloodBank.address = address;
   bloodBank.phone = phone;
   bloodBank.isActive = true;
-  bloodBank.isVerified = process.env.NODE_ENV !== "production";
+  bloodBank.isVerified = true;
   await bloodBank.save();
 
   const syncResult = await syncCityRequestsForBloodBank(bloodBank._id);
@@ -71,12 +71,10 @@ export const updateMyBloodBankProfile = asyncHandler(async (req, res) => {
     pendingRequestCount: syncResult.diagnostics.matchingPendingRequestCount,
     isProfileComplete: true,
     message: syncResult.newlyAssignedRequests > 0
-      ? "Request assigned successfully."
-      : bloodBank.isVerified && syncResult.diagnostics.matchingPendingRequestCount === 0
-        ? "No pending requests exist in your city."
-        : bloodBank.isVerified
-          ? "Blood bank profile saved."
-          : "Blood bank profile saved. Demo verification is only available in development.",
+      ? "Matching requests assigned successfully."
+      : syncResult.matchedRequests === 0
+        ? "Blood bank profile saved and verified. No matching requests exist in your city."
+        : "Blood bank profile saved and verified. Matching requests are already assigned.",
     ...(process.env.NODE_ENV !== "production" ? { diagnostics: syncResult.diagnostics } : {}),
   });
 });

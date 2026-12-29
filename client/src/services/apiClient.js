@@ -1,5 +1,7 @@
-export const apiBaseUrl = (import.meta.env.VITE_API_URL || "http://localhost:5000/api").replace(/\/+$/, "");
-export const apiSocketUrl = new URL(apiBaseUrl).origin;
+export const apiBaseUrl = (
+  import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://localhost:5000/api" : "/api")
+).replace(/\/+$/, "");
+export const apiSocketUrl = new URL(apiBaseUrl, window.location.origin).origin;
 
 export async function apiRequest(path, options = {}) {
   const headers = { ...options.headers };

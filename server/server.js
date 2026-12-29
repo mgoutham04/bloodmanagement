@@ -6,7 +6,7 @@ import cors from "cors";
 import dotenv from "dotenv";
 import express from "express";
 import mongoose from "mongoose";
-import { connectDB } from "./config/db.js";
+import { connectDB, logMongoConnectionDiagnostics } from "./config/db.js";
 import { errorMiddleware } from "./middleware/errorMiddleware.js";
 import { HttpError } from "./utils/http.js";
 import authRoutes from "./routes/authRoutes.js";
@@ -20,8 +20,11 @@ import { configureSocketServer } from "./socket.js";
 dotenv.config({ path: resolve(dirname(fileURLToPath(import.meta.url)), ".env") });
 
 export const app = express();
-const port = process.env.PORT ?? 5000;
-const allowedOrigins = (process.env.CORS_ORIGINS ?? "http://localhost:5173,http://127.0.0.1:5173")
+const PORT = process.env.PORT || 5000;
+const developmentOrigins = process.env.NODE_ENV === "production"
+  ? ""
+  : "http://localhost:5173,http://127.0.0.1:5173";
+const allowedOrigins = (process.env.CORS_ORIGINS || developmentOrigins)
   .split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
@@ -41,7 +44,6 @@ app.use(express.json({ limit: "1mb" }));
 app.get("/api/health", (req, res) => {
   res.json({
     status: "ok",
-    databaseReadyState: mongoose.connection.readyState,
     databaseConnected: mongoose.connection.readyState === 1,
   });
 });
@@ -58,10 +60,11 @@ app.use(errorMiddleware);
 
 export async function startServer() {
   try {
+    logMongoConnectionDiagnostics();
     await connectDB();
 
-    httpServer.listen(port, () => {
-      console.log(`API server listening on port ${port}.`);
+    httpServer.listen(PORT, () => {
+      console.log(`API server listening on port ${PORT}.`);
     });
   } catch (error) {
     console.error("Failed to start API server:", error);

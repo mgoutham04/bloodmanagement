@@ -87,8 +87,8 @@ export default function BloodBankProfile() {
   const profileStatus = !isProfileComplete
     ? "Complete your blood bank profile before receiving city requests."
     : profile?.isActive && profile?.isVerified
-      ? "Demo verified - eligible to receive city requests."
-      : "Profile saved; demo verification is only available in development.";
+      ? "Automatically verified - eligible to receive city requests."
+      : "Save the complete profile to activate and verify this bank.";
 
   return (
     <div className="content-page blood-bank-profile-page">
@@ -149,7 +149,7 @@ export default function BloodBankProfile() {
                 </button>
               </div>
               <p className="demo-verification-note">
-                Demo verification is for academic testing only and does not represent real blood-bank accreditation.
+                Automatic verification enables request matching in this application; it does not represent official blood-bank accreditation.
               </p>
             </form>
           )}
